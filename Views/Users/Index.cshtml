@@ -1,0 +1,203 @@
+@model UserManagementViewModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+@if (TempData["Success"] is string successMsg)
+{
+    <div class="alert alert-success py-2 px-3 d-flex justify-content-between align-items-center mb-3" role="alert">
+        <span><i class="bi bi-check-circle me-2"></i>@successMsg</span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] is string errorMsg)
+{
+    <div class="alert alert-danger py-2 px-3 d-flex justify-content-between align-items-center mb-3" role="alert">
+        <span><i class="bi bi-exclamation-triangle me-2"></i>@errorMsg</span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card shadow-sm border">
+    <div class="card-header bg-white py-2 px-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2" role="toolbar" aria-label="User management toolbar">
+                <button type="submit"
+                        form="usersActionForm"
+                        formaction="@Url.Action("Block", "Users")"
+                        class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+                        data-requires-selection
+                        disabled
+                        data-bs-toggle="tooltip"
+                        title="Block selected users">
+                    <i class="bi bi-lock-fill"></i>
+                    <span>Block</span>
+                </button>
+
+                <button type="submit"
+                        form="usersActionForm"
+                        formaction="@Url.Action("Unblock", "Users")"
+                        class="btn btn-outline-secondary btn-sm"
+                        data-requires-selection
+                        disabled
+                        data-bs-toggle="tooltip"
+                        aria-label="Unblock selected users"
+                        title="Unblock selected users">
+                    <i class="bi bi-unlock-fill"></i>
+                </button>
+
+                <button type="submit"
+                        form="usersActionForm"
+                        formaction="@Url.Action("Delete", "Users")"
+                        class="btn btn-outline-danger btn-sm"
+                        data-requires-selection
+                        disabled
+                        data-bs-toggle="tooltip"
+                        aria-label="Delete selected users"
+                        title="Delete selected users">
+                    <i class="bi bi-trash-fill"></i>
+                </button>
+
+                <button type="submit"
+                        form="deleteUnverifiedForm"
+                        class="btn btn-outline-danger btn-sm"
+                        data-bs-toggle="tooltip"
+                        aria-label="Delete all unverified users"
+                        title="Delete all unverified users">
+                    <i class="bi bi-person-x-fill"></i>
+                </button>
+            </div>
+
+            <form asp-action="Index" method="get" class="d-flex align-items-center gap-1" role="search">
+                <input type="text"
+                       name="search"
+                       value="@Model.Search"
+                       class="form-control form-control-sm toolbar-filter"
+                       placeholder="Filter"
+                       aria-label="Filter users by name or e-mail" />
+                @if (!string.IsNullOrWhiteSpace(Model.Search))
+                {
+                    <a asp-action="Index"
+                       class="btn btn-outline-secondary btn-sm"
+                       data-bs-toggle="tooltip"
+                       title="Clear filter"
+                       aria-label="Clear filter">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                }
+            </form>
+        </div>
+    </div>
+
+    <form id="deleteUnverifiedForm" asp-action="DeleteUnverified" method="post" class="d-none"></form>
+
+    <form id="usersActionForm" method="post">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th class="checkbox-col">
+                            <input type="checkbox"
+                                   id="selectAllCheckbox"
+                                   class="form-check-input m-0"
+                                   aria-label="Select all users" />
+                        </th>
+                        <th>Name</th>
+                        <th>
+                            E-mail
+                        </th>
+                        <th>Status</th>
+                        <th>
+                            Last seen
+                            <i class="bi bi-arrow-down text-muted small ms-1" title="Sorted by last login descending" data-bs-toggle="tooltip"></i>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Users.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                No users found.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var user in Model.Users)
+                        {
+                            var isBlocked = user.Status == UserStatus.Blocked;
+                            var lastSeen = user.LastActivityAt ?? user.LastLoginAt;
+                            var statusBadgeClass = user.Status switch
+                            {
+                                UserStatus.Active => "text-bg-success",
+                                UserStatus.Blocked => "text-bg-danger",
+                                _ => "text-bg-warning"
+                            };
+                            var lastSeenTooltip = lastSeen.HasValue
+                                ? $"Last login: {(user.LastLoginAt?.ToString("yyyy-MM-dd HH:mm:ss 'UTC'") ?? "Never")} | Registered: {user.CreatedAt:yyyy-MM-dd HH:mm:ss 'UTC'}"
+                                : $"Registered: {user.CreatedAt:yyyy-MM-dd HH:mm:ss 'UTC'}";
+
+                            <tr class="@(isBlocked ? "text-muted" : "")">
+                                <td class="checkbox-col">
+                                    <input type="checkbox"
+                                           name="ids"
+                                           value="@user.Id"
+                                           class="form-check-input m-0 user-checkbox"
+                                           aria-label="Select @user.Email" />
+                                </td>
+                                <td>
+                                    <div class="fw-medium @(isBlocked ? "text-decoration-line-through text-muted" : "")">
+                                        @user.Name
+                                        @if (user.Id == Model.CurrentUserId)
+                                        {
+                                            <span class="badge text-bg-light border text-muted fw-normal ms-1">You</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="text-nowrap">@user.Email</td>
+                                <td>
+                                    <span class="badge @statusBadgeClass fw-normal">@user.Status</span>
+                                </td>
+                                <td class="text-nowrap">
+                                    <span data-bs-toggle="tooltip" title="@lastSeenTooltip" class="small">
+                                        @FormatRelativeTime(lastSeen)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
+
+@functions {
+    private static string FormatRelativeTime(DateTime? utcTime)
+    {
+        if (!utcTime.HasValue)
+        {
+            return "Never";
+        }
+
+        var diff = DateTime.UtcNow - utcTime.Value;
+        if (diff.TotalSeconds < 60)
+        {
+            return "less than a minute ago";
+        }
+        if (diff.TotalMinutes < 60)
+        {
+            var minutes = (int)diff.TotalMinutes;
+            return minutes == 1 ? "1 minute ago" : $"{minutes} minutes ago";
+        }
+        if (diff.TotalHours < 24)
+        {
+            var hours = (int)diff.TotalHours;
+            return hours == 1 ? "1 hour ago" : $"{hours} hours ago";
+        }
+        var days = (int)diff.TotalDays;
+        return days == 1 ? "1 day ago" : $"{days} days ago";
+    }
+}
